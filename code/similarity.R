@@ -120,46 +120,7 @@ plot_distance_distribution <- function(dist_mat, title = "Pairwise Distance Dist
     labs(title = title, x = "Distance", y = "Frequency")
 }
 
-#' UMAP visualization from a similarity matrix (0-1, 1=identical)
-#'
-#' @param sim_mat Similarity matrix.
-#' @param labels Optional vector of labels.
-#' @param title Plot title.
-#' @return ggplot object
-plot_umap_from_similarity <- function(sim_mat, labels = NULL, title = "UMAP of Levenshtein Similarity") {
-  require(umap)
-  require(ggplot2)
-  dist_mat <- 1 - sim_mat
-  umap_result <- umap::umap(as.matrix(dist_mat))
-  umap_df <- as.data.frame(umap_result$layout)
-  colnames(umap_df) <- c("UMAP1", "UMAP2")
-  if (!is.null(labels)) umap_df$label <- labels
-  gg <- ggplot(umap_df, aes(x = UMAP1, y = UMAP2, label = label)) +
-    geom_point(color = "#3182bd") +
-    theme_minimal() +
-    labs(title = title)
-  return(gg)
-}
 
-#' UMAP visualization from a distance matrix
-#'
-#' @param dist_mat Distance matrix.
-#' @param labels Optional vector of labels.
-#' @param title Plot title.
-#' @return ggplot object
-plot_umap_from_distance <- function(dist_mat, labels = NULL, title = "UMAP of Levenshtein Distance") {
-  require(umap)
-  require(ggplot2)
-  umap_result <- umap::umap(as.matrix(dist_mat))
-  umap_df <- as.data.frame(umap_result$layout)
-  colnames(umap_df) <- c("UMAP1", "UMAP2")
-  if (!is.null(labels)) umap_df$label <- labels
-  gg <- ggplot(umap_df, aes(x = UMAP1, y = UMAP2, label = label)) +
-    geom_point(color = "#3182bd") +
-    theme_minimal() +
-    labs(title = title)
-  return(gg)
-}
 
 #' High-level similarity analysis function
 #'
@@ -199,17 +160,22 @@ export_proteome_to_fasta <- function(df_proteome, fasta_file) {
 #' @return Path to tabular results file.
 #' @export
 run_mmseqs2_all_vs_all <- function(fasta_file, out_dir = "mmseqs2_out", threads = 4, tmp_dir = "mmseqs2_tmp", mmseqs = "mmseqs") {
+  
   dir.create(out_dir, showWarnings = FALSE)
   dir.create(tmp_dir, showWarnings = FALSE)
   db_path <- file.path(out_dir, "inputDB")
   res_path <- file.path(out_dir, "resultDB")
   tsv_path <- file.path(out_dir, "results.tsv")
+  
   # Create DB
   system2(mmseqs, c("createdb", fasta_file, db_path))
+  
   # All-vs-all search
   system2(mmseqs, c("search", db_path, db_path, res_path, tmp_dir, "--threads", threads))
+  
   # Convert to tabular
   system2(mmseqs, c("convertalis", db_path, db_path, res_path, tsv_path, "--format-output", "query,target,pident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits"))
+  
   return(tsv_path)
 }
 
@@ -220,20 +186,20 @@ run_mmseqs2_all_vs_all <- function(fasta_file, out_dir = "mmseqs2_out", threads 
 #' @param score_col Column name for similarity (e.g., 'pident' for percent identity).
 #' @return Matrix of similarity (or distance) values.
 #' @export
-parse_mmseqs2_matrix <- function(tsv_file, ids, score_col = "pident") {
-  require(data.table)
-  dt <- data.table::fread(tsv_file, header = FALSE)
-  colnames(dt) <- c("query", "target", "pident", "alnlen", "mismatch", "gapopen", "qstart", "qend", "tstart", "tend", "evalue", "bits")
-  mat <- matrix(NA, length(ids), length(ids), dimnames = list(ids, ids))
-  for (i in seq_len(nrow(dt))) {
-    q <- dt$query[i]
-    t <- dt$target[i]
-    val <- dt[[score_col]][i]
-    mat[q, t] <- val
-  }
-  diag(mat) <- 100 # self-identity
-  return(mat)
-}
+# parse_mmseqs2_matrix <- function(tsv_file, ids, score_col = "pident") {
+#   require(data.table)
+#   dt <- data.table::fread(tsv_file, header = FALSE)
+#   colnames(dt) <- c("query", "target", "pident", "alnlen", "mismatch", "gapopen", "qstart", "qend", "tstart", "tend", "evalue", "bits")
+#   mat <- matrix(NA, length(ids), length(ids), dimnames = list(ids, ids))
+#   for (i in seq_len(nrow(dt))) {
+#     q <- dt$query[i]
+#     t <- dt$target[i]
+#     val <- dt[[score_col]][i]
+#     mat[q, t] <- val
+#   }
+#   diag(mat) <- 100 # self-identity
+#   return(mat)
+# }
 
 #' High-level wrapper: MMseqs2 all-vs-all similarity workflow
 #'
@@ -297,14 +263,57 @@ mmseqs2_results_to_matrix <- function(mmseqs_df, ids, score_col = "pident") {
 #' - For more options, see MMseqs2 documentation: https://mmseqs.com/ 
 
 # Example usage:
-filtered_results <- parse_mmseqs2_results("mmseqs_result.tsv")
+filtered_results <- parse_mmseqs2_results(tsv_path = "data/mmseq_res/tab-results.tsv")
 ids <- unique(c(filtered_results$query, filtered_results$target))
 sim_mat <- mmseqs2_results_to_matrix(filtered_results, ids)
 
+sim_mat[which(is.na(sim_mat))] <- 0
+sim_sparse <- Matrix::Matrix(sim_mat, sparse = TRUE)
+
 # If you want a distance matrix for UMAP:
 dist_mat <- 1 - (sim_mat / 100)
+dist_sparse <- Matrix::Matrix(dist_mat, sparse = TRUE)
+
+
+# just show 2000 proteins, as an example
+idx <- sample(x = 1:nrow(sim_mat), size = 2000, replace = FALSE)
 
 # Now use your UMAP plotting function:
-plot_umap_from_similarity(sim_mat)
+plot_umap_from_similarity(sim_mat[idx, idx])
+
+
 # or
-plot_umap_from_distance(dist_mat) 
+plot_umap_from_distance(dist_mat[idx, idx]) 
+
+
+
+
+uwot::umap(dist_sparse, metric = "euclidean", n_threads = 4)
+
+
+plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, threshold = 80) {
+  require(ggplot2)
+  if (!(protein_id %in% rownames(sim_mat))) stop("Protein ID not found in matrix.")
+  vals <- sim_mat[protein_id, ]
+  df <- data.frame(
+    protein = names(vals),
+    value = as.numeric(vals)
+  )
+  # Remove self-comparison
+  df <- df[df$protein != protein_id, ]
+  ylab <- if (similarity) "Similarity (%)" else "Distance"
+  p <- ggplot(df, aes(x = reorder(protein, value), y = value)) +
+    geom_point(color = "#3182bd") +
+    labs(title = paste("Similarity to", protein_id),
+         x = "Protein",
+         y = ylab) +
+    theme_minimal() +
+    theme(axis.text.x = element_blank()) +
+    ylim(0, 100)
+  if (similarity) {
+    p <- p + geom_hline(yintercept = threshold, linetype = "dashed", color = "red") +
+      annotate("text", x = 1, y = threshold, label = paste0(threshold, "%"), vjust = -1, hjust = 0, color = "red")
+  }
+  return(p)
+}
+
