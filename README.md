@@ -1,93 +1,108 @@
-# Data Science Templates
+# Human Proteome Analysis Pipeline
 
+This repository provides a **modular, reproducible, and extensible R pipeline** for comprehensive analysis of the human proteome. The pipeline is designed for large-scale protein informatics, leveraging UniProt, Bioconductor, and other resources, and is organized for clarity, maintainability, and ease of debugging.
 
+## Pipeline Overview
 
-## Getting started
+The pipeline performs the following major steps:
+1. **Setup:** Ensures all required packages are installed and loaded, and sets up parallelization.
+2. **Data Import & Preprocessing:** Loads the human proteome from UniProt FASTA, cleans and deduplicates entries.
+3. **Annotation:** Adds gene symbols, Entrez IDs, and other biological metadata (e.g., PFAM, HPA, protein class).
+4. **Feature Calculation:** Computes physicochemical features (net charge, isoelectric point, etc.).
+5. **K-mer Analysis:** Identifies unique k-mers per protein, builds global k-mer tables, and summarizes k-mer uniqueness.
+6. **Similarity Analysis:** Computes pairwise sequence similarity/distance (e.g., Levenshtein), and dimensionality reduction (e.g., UMAP).
+7. **Visualization:** Generates and saves plots for k-mer uniqueness, sequence similarity, and more.
+8. **Output:** Saves all results (tables, plots, etc.) to disk in a standardized format.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+All heavy computation and data wrangling are handled in modular scripts, with `main.R` serving as a clean, high-level wrapper.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
 
-## Add your files
+## Modular Structure
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+The pipeline is split into the following R scripts, each with detailed Roxygen documentation:
 
-```
-cd existing_repo
-git remote add origin https://gitlab.com/flagship-informatics/pbu-avak/templates/data-science-templates.git
-git branch -M main
-git push -uf origin main
-```
+- **main.R**: Orchestrates the entire analysis by sourcing and running each module in order. No heavy computation is performed here.
+- **setup.R**: Installs and loads all required packages, sets up parallelization, and ensures a reproducible environment.
+- **data_import.R**: Loads, cleans, and deduplicates the human proteome FASTA file. Extracts UniProt accessions, gene symbols, and descriptions.
+- **annotation.R**: Annotates the proteome with gene symbols, Entrez IDs, and (optionally) PFAM, HPA, protein class, and other metadata.
+- **features.R**: Computes physicochemical features for each protein (e.g., net charge, pI).
+- **kmer_analysis.R**: Performs k-mer analysis, including unique k-mer identification and global k-mer table construction.
+- **similarity.R**: Computes pairwise similarity/distance matrices (e.g., Levenshtein, Hamming), and supports dimensionality reduction (e.g., UMAP).
+- **visualization.R**: Generates and saves all plots (histograms, heatmaps, UMAP, etc.) for the analysis.
+- **output.R**: Saves all results (annotated data frames, k-mer tables, plots, etc.) to disk.
 
-## Integrate with your tools
+Each module is self-contained and can be debugged or extended independently.
 
-- [ ] [Set up project integrations](https://gitlab.com/flagship-informatics/pbu-avak/templates/data-science-templates/-/settings/integrations)
+---
 
-## Collaborate with your team
+## Requirements
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+- R (≥ 4.0 recommended)
+- CRAN packages: `httr`, `jsonlite`, `dplyr`, `tidyr`, `ggplot2`, `stringdist`, `readr`, `reshape2`, `R.utils`, `paws`
+- Bioconductor packages: `Biostrings`, `Peptides`, `UniProt.ws`, `BiocParallel`, `proxy`, `AnnotationDbi`, `org.Hs.eg.db`
+- Internet connection (for package installation and data download)
 
-## Test and Deploy
+All dependencies are automatically installed by `setup.R` if missing.
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Setup
 
-***
+1. **Clone the repository** and set your working directory to the project root.
 
-# Editing this README
+2. **Prepare the data:**
+   - Download the human proteome FASTA file from UniProt and place it in `data/human_proteome.fasta`.
+   - (Optional) Download or prepare any additional annotation files (e.g., PFAM, HPA).
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+3. **Run the pipeline:**
+   - From R:
+     ```r
+     source("code/main.R")
+     ```
+   - Or, from the command line:
+     ```bash
+     Rscript code/main.R
+     ```
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+---
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+- **main.R** is the only script you need to run directly. It will source all other modules and execute the pipeline in logical steps.
+- Each module can be run and debugged independently for development or troubleshooting.
+- All results (tables, plots, etc.) are saved to the `results/` and `figures/` directories.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+---
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Outputs
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+- `results/protein_charge_pi_annotations.csv`: Annotated proteome data frame (sequence, charge, pI, gene info, etc.)
+- `results/protein_unique_kmers.csv`: Table of shortest unique k-mers per protein
+- `figures/minimal_unique_kmer_lengths.png`: Histogram of minimal unique k-mer lengths
+- `figures/levenshtein_similarity_heatmap.png`: Heatmap of Levenshtein similarity (subset)
+- Additional outputs (plots, tables) as the pipeline is extended
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+---
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## Extensibility
 
-## License
-For open source projects, say how it is licensed.
+- **Add new analyses** by creating new modules and sourcing them in `main.R`.
+- **Debug or develop** any step by running the corresponding module independently.
+- **Customize annotation** by extending `annotation.R` with new data sources.
+- **Add new plots** by extending `visualization.R`.
+- **Save new results** by extending `output.R`.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+---
+
+## Authorship and Acknowledgments
+
+- Original pipeline, modularization, and Roxygen documentation: Diogo M. Camacho
+- Please cite UniProt, Bioconductor, and any other data sources as appropriate.
+
+---
+
+## Questions or Contributions
+
+- For questions, bug reports, or contributions, please open an issue or pull request.
+- This pipeline is designed to be collaborative and extensible—contributions are welcome! 
