@@ -41,3 +41,52 @@ import_and_clean_proteome <- function(fasta_file) {
     dplyr::select(-grouping)
   return(df_proteome)
 } 
+
+
+load_hpa <- function() {
+  
+  # localization
+  message("Downloading HPA location prediction data...")
+  s3_object <- "data/hpa_data_2024/subcellular_location_data.tsv"
+  temp_file <- tempfile(fileext = ".tsv")
+  s3$download_file(Bucket = bucket,
+                   Key = s3_object,
+                   Filename = temp_file)
+  
+  hpa_location <- readr::read_delim(temp_file, delim = "\t") %>% 
+    dplyr::rename(gene = `Gene name`,
+                  ensembl = Gene)
+  
+  unlink(temp_file)
+  
+  hpa_location_long <- hpa_location %>%
+    tidyr::pivot_longer(
+      cols = c(`Main location`, `Additional location`),
+      names_to = "location_type",
+      values_to = "location"
+    ) %>%
+    dplyr::filter(!is.na(location)) %>%
+    tidyr::separate_rows(location, sep = ";") %>%
+    dplyr::mutate(location = stringr::str_trim(location)) %>%
+    tidyr::pivot_longer(
+      cols = c(Enhanced, Supported, Approved, Uncertain),
+      names_to = "reliability_ih",
+      values_to = "reliability_locations"
+    ) %>%
+    dplyr::filter(!is.na(reliability_locations)) %>%
+    tidyr::separate_rows(reliability_locations, sep = ";") %>%
+    dplyr::mutate(reliability_locations = stringr::str_trim(reliability_locations)) %>%
+    dplyr::filter(location == reliability_locations) %>%
+    dplyr::select(gene, location, reliability_ih, `Extracellular location`) %>%
+    dplyr::mutate(predicted_secreted = dplyr::if_else(
+      !is.na(`Extracellular location`) & stringr::str_detect(`Extracellular location`, "secreted"),
+      1L, 0L
+    )) %>%
+    dplyr::distinct() %>%
+    # dplyr::rename(gene = Gene) %>%
+    dplyr::select(gene, location, reliability_ih, predicted_secreted)
+  
+  
+  return(hpa_location_long)
+  
+}

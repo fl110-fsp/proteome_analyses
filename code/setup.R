@@ -38,6 +38,12 @@ library(R.utils)
 library(paws)
 library(AnnotationDbi)
 library(org.Hs.eg.db)
+library(patchwork)
+library(paws)
 
 # Parallel setup
 global_bp_params <- BiocParallel::MulticoreParam(workers = parallel::detectCores() - 1) 
+
+# S3 linking
+s3 <- paws::s3()
+

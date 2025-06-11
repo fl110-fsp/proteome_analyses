@@ -32,7 +32,24 @@ similarity_results <- run_similarity_analysis(df_proteome)
 
 # 7. Visualization
 source("visualization.R")
-generate_all_plots(df_proteome, kmer_results, similarity_results)
+# generate_all_plots(df_proteome, kmer_results, similarity_results)
+prot_stats_plot(df_proteome)
+# plot_similar_protein_count_distribution(sim_mat = similarity_results)
+
+df_proteome %>% 
+  dplyr::left_join(., x, by = c("official_symbol" = "gene")) %>% 
+  dplyr::filter(., !is.na(location)) %>% 
+  ggplot(aes(x = pI)) + 
+  geom_histogram(binwidth = 1, bins = 50, color = "black") + 
+  facet_wrap(. ~ location)
+
+df_proteome %>% 
+  dplyr::left_join(., x, by = c("official_symbol" = "gene")) %>% 
+  dplyr::filter(., !is.na(location)) %>% 
+  ggplot(aes(x = pI, fill = predicted_secreted)) + 
+  geom_histogram(binwidth = 1, bins = 50, color = "black") + 
+  facet_wrap(. ~ predicted_secreted)
+
 
 # 8. Output
 source("output.R")

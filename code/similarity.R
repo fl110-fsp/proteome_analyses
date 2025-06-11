@@ -211,6 +211,7 @@ run_mmseqs2_all_vs_all <- function(fasta_file, out_dir = "mmseqs2_out", threads 
 #' @return List with similarity matrix and file paths.
 #' @export
 run_mmseqs2_similarity_workflow <- function(df_proteome, out_dir = "mmseqs2_out", threads = 4, tmp_dir = "mmseqs2_tmp", mmseqs = "mmseqs") {
+  
   fasta_file <- file.path(out_dir, "input.fasta")
   export_proteome_to_fasta(df_proteome, fasta_file)
   tsv_file <- run_mmseqs2_all_vs_all(fasta_file, out_dir, threads, tmp_dir, mmseqs)
@@ -219,19 +220,38 @@ run_mmseqs2_similarity_workflow <- function(df_proteome, out_dir = "mmseqs2_out"
   return(list(similarity = sim_mat, fasta_file = fasta_file, tsv_file = tsv_file))
 }
 
+
+#' Filter MMseqs2 results to 1:1 query-target pairs by maximal alignment length (and then percent identity)
+#'
+#' @param mmseqs_df Data.frame of MMseqs2 results (must have columns: query, target, pident, alnlen)
+#' @return Filtered data.frame with only the best hit per query-target pair
+filter_mmseqs2_best_hits <- function(mmseqs_df) {
+
+  mmseqs_df <- mmseqs_df %>%
+    dplyr::group_by(query, target) %>%
+    dplyr::arrange(desc(alnlen), desc(pident), .by_group = TRUE) %>%
+    dplyr::slice(1) %>%
+    dplyr::ungroup()
+  return(as.data.frame(mmseqs_df))
+}
+
 #' Parse MMseqs2 results and filter out self-hits
 #'
 #' @param tsv_path Path to MMseqs2 results.tsv file.
 #' @return Filtered data.frame of MMseqs2 results.
 #' @export
 parse_mmseqs2_results <- function(tsv_path) {
+  
   # Read the MMseqs2 result table
   mmseqs_results <- read.table(tsv_path, header = FALSE, sep = "\t", stringsAsFactors = FALSE)
   colnames(mmseqs_results) <- c("query", "target", "pident", "alnlen", "mismatch", "gapopen",
                                 "qstart", "qend", "tstart", "tend", "evalue", "bits")
+  
   # Filter out self-hits (where query == target)
   mmseqs_results <- mmseqs_results[mmseqs_results$query != mmseqs_results$target, ]
-  return(mmseqs_results)
+  mmseqs_results_best <- filter_mmseqs2_best_hits(mmseqs_results)
+  
+  return(mmseqs_results_best)
 }
 
 #' Convert MMseqs2 filtered results to a similarity matrix
@@ -241,6 +261,7 @@ parse_mmseqs2_results <- function(tsv_path) {
 #' @param score_col Column name for similarity (default 'pident')
 #' @return Matrix of similarity values (0-100)
 mmseqs2_results_to_matrix <- function(mmseqs_df, ids, score_col = "pident") {
+  
   mat <- matrix(NA, length(ids), length(ids), dimnames = list(ids, ids))
   n <- nrow(mmseqs_df)
   pb <- utils::txtProgressBar(min = 0, max = n, style = 3, title = "Filling similarity matrix")
@@ -254,6 +275,7 @@ mmseqs2_results_to_matrix <- function(mmseqs_df, ids, score_col = "pident") {
   close(pb)
   diag(mat) <- 100 # self-identity
   return(mat)
+  
 }
 
 #' Usage notes:
@@ -276,23 +298,21 @@ dist_sparse <- Matrix::Matrix(dist_mat, sparse = TRUE)
 
 
 # just show 2000 proteins, as an example
-idx <- sample(x = 1:nrow(sim_mat), size = 2000, replace = FALSE)
+idx <- sample(x = 1:nrow(sim_mat), size = 1000, replace = FALSE)
 
 # Now use your UMAP plotting function:
 plot_umap_from_similarity(sim_mat[idx, idx])
 
 
 # or
-plot_umap_from_distance(dist_mat[idx, idx]) 
-
-
-
+p1 <- plot_umap_from_distance(dist_sparse) 
+ggsave(filename = "figures/2025-06-11_umap-all-v-all.png", plot = p1, device = "png", width = 11, height = 8)
 
 uwot::umap(dist_sparse, metric = "euclidean", n_threads = 4)
 
 
 plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, threshold = 80) {
-  require(ggplot2)
+  
   if (!(protein_id %in% rownames(sim_mat))) stop("Protein ID not found in matrix.")
   vals <- sim_mat[protein_id, ]
   df <- data.frame(

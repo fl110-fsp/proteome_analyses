@@ -14,10 +14,13 @@
 #' @return NULL
 #' @export
 generate_all_plots <- function(df_proteome, kmer_results, similarity_results) {
+  
   # Example: plot protein length distribution
   plot_protein_length_distribution(df_proteome)
+  
   # Example: plot minimal unique k-mer length distribution
   plot_min_unique_k_distribution(kmer_results)
+  
   # Example: plot similarity UMAP if available
   if (!is.null(similarity_results$lev_results$similarity)) {
     print(similarity::plot_umap_from_similarity(similarity_results$lev_results$similarity, 
@@ -30,19 +33,59 @@ generate_all_plots <- function(df_proteome, kmer_results, similarity_results) {
 #' @param df_proteome Tibble with proteome data.
 #' @return ggplot object
 plot_protein_length_distribution <- function(df_proteome) {
-  require(ggplot2)
+  
   ggplot(df_proteome, aes(x = nchar(sequence))) +
-    geom_histogram(bins = 50, fill = "#31a354", color = "white") +
+    geom_histogram(bins = 100, fill = "lightgreen", color = "black", alpha = 0.75) +
     theme_bw() +
     labs(title = "Protein Length Distribution", x = "Length (aa)", y = "Frequency")
 }
+
+
+#' Plot protein net charge distribution
+#'
+#' @param df_proteome Tibble with proteome data.
+#' @return ggplot object
+plot_protein_charge_distribution <- function(df_proteome) {
+  
+  ggplot(df_proteome, aes(x = net_charge)) +
+    geom_histogram(bins = 100, fill = "lightblue", color = "black", alpha = 0.75) +
+    theme_bw() +
+    labs(title = "Protein Net Charge Distribution", x = "Net charge", y = "Frequency")
+}
+
+
+#' Plot protein net charge distribution
+#'
+#' @param df_proteome Tibble with proteome data.
+#' @return ggplot object
+plot_protein_pi_distribution <- function(df_proteome) {
+  
+  ggplot(df_proteome, aes(x = pI)) +
+    geom_histogram(bins = 100, fill = "salmon", color = "black", alpha = 0.75) +
+    theme_bw() +
+    labs(title = "Protein pI Distribution", x = "Isoelectric point", y = "Frequency")
+}
+
+
+prot_stats_plot <- function(df_proteome) {
+  
+  p1 <- plot_protein_length_distribution(df_proteome = df_proteome)
+  p2 <- plot_protein_charge_distribution(df_proteome = df_proteome)
+  p3 <- plot_protein_pi_distribution(df_proteome = df_proteome)
+  
+  p4 <- p1 + p2 + p3
+  
+  return(p4)
+  
+}
+
 
 #' Plot minimal unique k-mer length distribution
 #'
 #' @param kmer_results List from kmer_analysis.R
 #' @return ggplot object
 plot_min_unique_k_distribution <- function(kmer_results) {
-  require(ggplot2)
+  
   if (!is.null(kmer_results$min_unique_k)) {
     ggplot(data.frame(min_k = kmer_results$min_unique_k), aes(x = min_k)) +
       geom_histogram(bins = 30, fill = "#756bb1", color = "white") +
@@ -58,16 +101,22 @@ plot_min_unique_k_distribution <- function(kmer_results) {
 #' @param title Plot title.
 #' @return ggplot object
 plot_umap_from_similarity <- function(sim_mat, title = "UMAP of Levenshtein Similarity") {
-  require(umap)
-  require(ggplot2)
+
   dist_mat <- 1 - sim_mat
-  umap_result <- umap::umap(as.matrix(dist_mat))
+
+  custom_config <- umap::umap.defaults
+  custom_config$n_neighbors <- 30
+  custom_config$min_dist <- 0.05
+
+  umap_result <- umap::umap(as.matrix(dist_mat), config = custom_config, method = "naive")
   umap_df <- as.data.frame(umap_result$layout)
   colnames(umap_df) <- c("UMAP1", "UMAP2")
+  
   gg <- ggplot(umap_df, aes(x = UMAP1, y = UMAP2)) +
     geom_point(fill = "#3182bd", shape = 21, color = "black", size = 2, alpha = 0.75) +
     theme_minimal() +
     labs(title = title)
+  
   return(gg)
 }
 
@@ -77,8 +126,7 @@ plot_umap_from_similarity <- function(sim_mat, title = "UMAP of Levenshtein Simi
 #' @param title Plot title.
 #' @return ggplot object
 plot_umap_from_distance <- function(dist_mat, title = "UMAP of Levenshtein Distance") {
-  require(umap)
-  require(ggplot2)
+
   umap_result <- umap::umap(as.matrix(dist_mat))
   umap_df <- as.data.frame(umap_result$layout)
   colnames(umap_df) <- c("UMAP1", "UMAP2")
@@ -105,6 +153,7 @@ plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, thre
     protein = names(vals),
     value = as.numeric(vals)
   )
+  
   # Remove self-comparison
   df <- df[df$protein != protein_id, ]
   ylab <- if (similarity) "Similarity (%)" else "Distance"
@@ -118,6 +167,7 @@ plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, thre
           axis.ticks.x = element_blank(),
           panel.grid = element_blank()) +
     ylim(0, 100)
+  
   if (similarity) {
     p <- p + geom_hline(yintercept = threshold, linetype = "dashed", color = "red") +
       annotate("text", x = 1, y = threshold, label = paste0(threshold, "%"), vjust = -1, hjust = 0, color = "red")
@@ -132,13 +182,14 @@ plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, thre
 #' @param protein_id Optional: protein to highlight (must be row/col name in sim_mat)
 #' @return ggplot object
 plot_similar_protein_count_distribution <- function(sim_mat, threshold = 80, protein_id = NULL) {
+  
   # Remove self-similarity by setting diagonal to NA
   diag(sim_mat) <- NA
+  
   # Count number of proteins with similarity >= threshold for each protein
   counts <- apply(sim_mat, 1, function(x) sum(x >= threshold, na.rm = TRUE))
   df <- data.frame(protein = names(counts), count = counts)
   
-  require(ggplot2)
   p <- ggplot(df, aes(x = count)) +
     geom_histogram(binwidth = 1, fill = "lightblue", color = "black", alpha = 0.75) +
     labs(title = paste("Distribution of # of proteins with ≥", threshold, "% similarity"),
