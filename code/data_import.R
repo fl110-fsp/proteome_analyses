@@ -18,8 +18,9 @@
 import_and_clean_proteome <- function(fasta_file) {
 
   proteome <- Biostrings::readAAStringSet(fasta_file)
-  orf_idx <- grepl("ORF|open reading frame|fragment|readthrough", names(proteome), ignore.case = TRUE)
-  proteome <- proteome[!orf_idx]
+  nix <- grep("ORF|open reading frame|fragment|readthrough", names(proteome), ignore.case = TRUE)
+  proteome <- proteome[-nix]
+  
   df_proteome <- tibble::tibble(
     header = names(proteome),
     sequence = as.character(proteome),
@@ -38,8 +39,11 @@ import_and_clean_proteome <- function(fasta_file) {
     dplyr::group_by(grouping) %>%
     dplyr::slice_max(order_by = length, n = 1, with_ties = FALSE) %>%
     dplyr::ungroup() %>%
-    dplyr::select(-grouping)
+    dplyr::select(-grouping) %>% 
+    dplyr::select(uniprot_id, gene_symbol, sequence, length, description)
+  
   return(df_proteome)
+  
 } 
 
 
@@ -48,6 +52,7 @@ load_hpa <- function() {
   # localization
   message("Downloading HPA location prediction data...")
   s3_object <- "data/hpa_data_2024/subcellular_location_data.tsv"
+  bucket <- "ateam-computation"
   temp_file <- tempfile(fileext = ".tsv")
   s3$download_file(Bucket = bucket,
                    Key = s3_object,

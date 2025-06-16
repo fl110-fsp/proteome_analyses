@@ -104,9 +104,9 @@ plot_umap_from_similarity <- function(sim_mat, title = "UMAP of Levenshtein Simi
 
   dist_mat <- 1 - sim_mat
 
-  custom_config <- umap::umap.defaults
-  custom_config$n_neighbors <- 30
-  custom_config$min_dist <- 0.05
+  # custom_config <- umap::umap.defaults
+  # custom_config$n_neighbors <- 30
+  # custom_config$min_dist <- 0.05
 
   umap_result <- umap::umap(as.matrix(dist_mat), config = custom_config, method = "naive")
   umap_df <- as.data.frame(umap_result$layout)
@@ -208,4 +208,40 @@ plot_similar_protein_count_distribution <- function(sim_mat, threshold = 80, pro
                color = "red", vjust = -0.5, hjust = 0)
   }
   return(p)
+}
+
+#' Plot clustered heatmap of a similarity matrix with dendrograms
+#'
+#' @param sim_mat Similarity matrix (square, row/col names = protein IDs)
+#' @param scale_values Logical: scale similarity values to 0-1 (default: FALSE)
+#' @param show_rownames Logical: show row names (default: FALSE)
+#' @param show_colnames Logical: show column names (default: FALSE)
+#' @param clustering_method Clustering method for dendrogram (default: "complete")
+#' @param color_palette Color palette for heatmap (default: viridis)
+#' @return pheatmap object
+#' @export
+plot_similarity_heatmap <- function(
+  sim_mat,
+  scale_values = FALSE,
+  show_rownames = FALSE,
+  show_colnames = FALSE,
+  clustering_method = "complete",
+  color_palette = viridis::viridis(100)
+) {
+
+  mat <- as.matrix(sim_mat)
+  if (scale_values) {
+    mat <- (mat - min(mat, na.rm = TRUE)) / (max(mat, na.rm = TRUE) - min(mat, na.rm = TRUE))
+  }
+  pheatmap::pheatmap(
+    mat,
+    color = color_palette,
+    cluster_rows = TRUE,
+    cluster_cols = TRUE,
+    clustering_method = clustering_method,
+    show_rownames = show_rownames,
+    show_colnames = show_colnames,
+    border_color = NA,
+    main = "Clustered Similarity Heatmap"
+  )
 }

@@ -23,7 +23,9 @@ annotate_proteome <- function(df_proteome) {
     dplyr::mutate(
       entrez_id = unname(map_entrez[uniprot_id]),
       official_symbol = unname(map_symbol[uniprot_id])
-    )
+    ) %>% 
+    dplyr::filter(., !is.na(official_symbol)) %>% 
+    dplyr::select(-gene_symbol) 
 
   # Add PFAM/InterPro annotation
   domain_info <- get_protein_domains_biomart(unique(df_proteome$uniprot_id))

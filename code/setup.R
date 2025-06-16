@@ -14,11 +14,11 @@
 #' @author Diogo M. Camacho
 #' @date 2025-06-10
 
-cran_pkgs <- c("httr", "jsonlite", "dplyr", "tidyr", "ggplot2", "stringdist", "readr", "reshape2", "R.utils", "paws")
-bioc_pkgs <- c("Biostrings", "Peptides", "UniProt.ws", "BiocParallel", "proxy", "AnnotationDbi", "org.Hs.eg.db")
-for (pkg in cran_pkgs) if (!requireNamespace(pkg, quietly=TRUE)) install.packages(pkg)
-if (!requireNamespace("BiocManager", quietly=TRUE)) install.packages("BiocManager")
-for (pkg in bioc_pkgs) if (!requireNamespace(pkg, quietly=TRUE)) BiocManager::install(pkg)
+# cran_pkgs <- c("httr", "jsonlite", "dplyr", "tidyr", "ggplot2", "stringdist", "readr", "reshape2", "R.utils", "paws")
+# bioc_pkgs <- c("Biostrings", "Peptides", "UniProt.ws", "BiocParallel", "proxy", "AnnotationDbi", "org.Hs.eg.db")
+# for (pkg in cran_pkgs) if (!requireNamespace(pkg, quietly=TRUE)) install.packages(pkg)
+# if (!requireNamespace("BiocManager", quietly=TRUE)) install.packages("BiocManager")
+# for (pkg in bioc_pkgs) if (!requireNamespace(pkg, quietly=TRUE)) BiocManager::install(pkg)
 
 library(tidyverse)
 library(httr)
@@ -40,6 +40,8 @@ library(AnnotationDbi)
 library(org.Hs.eg.db)
 library(patchwork)
 library(paws)
+library(pheatmap)
+library(viridis)
 
 # Parallel setup
 global_bp_params <- BiocParallel::MulticoreParam(workers = parallel::detectCores() - 1) 

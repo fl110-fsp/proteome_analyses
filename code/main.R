@@ -15,15 +15,15 @@ source("data_import.R")
 df_proteome <- import_and_clean_proteome(fasta_file = "data/human_proteome.fasta")
 
 # 3. Annotation
-source("annotation.R")
+source("code/annotation.R")
 df_proteome <- annotate_proteome(df_proteome)
 
 # 4. Feature Calculation
-source("features.R")
+source("code/features.R")
 df_proteome <- add_protein_features(df_proteome)
 
 # 5. K-mer Analysis
-source("kmer_analysis.R")
+source("code/kmer_analysis.R")
 kmer_results <- run_kmer_analysis(df_proteome)
 
 # 6. Similarity Analysis
@@ -31,7 +31,7 @@ source("similarity.R")
 similarity_results <- run_similarity_analysis(df_proteome)
 
 # 7. Visualization
-source("visualization.R")
+source("code/visualization.R")
 # generate_all_plots(df_proteome, kmer_results, similarity_results)
 prot_stats_plot(df_proteome)
 # plot_similar_protein_count_distribution(sim_mat = similarity_results)
