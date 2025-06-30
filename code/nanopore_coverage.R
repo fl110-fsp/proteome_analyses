@@ -143,8 +143,55 @@ sensitivity_analysis_unseen <- function(observed_df, all_genes, N_reads = 4e7, n
   do.call(rbind, results)
 }
 
+#' Identify proteins likely to be missed given N reads
+#' @param molecules Vector of molecule counts for each protein
+#' @param N_reads Number of nanopore reads
+#' @param threshold Probability threshold for considering a protein "likely missed" (default 0.1)
+#' @return Data frame with columns: Gene, molecules, probability, p_missed, likely_missed
+identify_missed_proteins <- function(molecules, N_reads, threshold = 0.1) {
+  # Calculate probabilities
+  probs <- molecules / sum(molecules)
+  
+  # Calculate probability of NOT seeing each protein
+  p_missed <- (1 - probs)^N_reads
+  
+  # Create result data frame
+  result <- data.frame(
+    molecules = molecules,
+    probability = probs,
+    p_missed = p_missed,
+    likely_missed = p_missed > threshold
+  )
+  
+  # Sort by probability of being missed (highest first)
+  result <- result[order(result$p_missed, decreasing = TRUE), ]
+  
+  return(result)
+}
 
-
+#' Identify proteins likely to be missed given N reads (with gene names)
+#' @param df Data frame with columns: Gene, molecules_per_sample
+#' @param N_reads Number of nanopore reads
+#' @param threshold Probability threshold for considering a protein "likely missed" (default 0.1)
+#' @return Data frame with columns: Gene, molecules_per_sample, probability, p_missed, likely_missed
+identify_missed_proteins_df <- function(df, N_reads, threshold = 0.1) {
+  # Calculate probabilities
+  probs <- df$molecules_per_sample / sum(df$molecules_per_sample)
+  
+  # Calculate probability of NOT seeing each protein
+  p_missed <- (1 - probs)^N_reads
+  
+  # Create result data frame
+  result <- df %>%
+    dplyr::mutate(
+      probability = probs,
+      p_missed = p_missed,
+      likely_missed = p_missed > threshold
+    ) %>%
+    dplyr::arrange(desc(p_missed))
+  
+  return(result)
+}
 
 # Main analysis
 protein_file <- "~/projects/fl110_proteome_analyses/data/blood_ms_concentration.xlsx"
@@ -176,7 +223,7 @@ cat("Expected coverage with 40M reads:", sprintf("%.2f%%", 100 * reads_40M), "\n
 
 
 # coverage as reads decrease
-inc_reads <- seq(5000000, 1000000000, by = 5000000)
+inc_reads <- seq(1000000, 1000000000, by = 1000000)
 read_coverage <- vector(mode = "list", length = length(inc_reads))
 for(i in seq_along(inc_reads)) {
   
@@ -187,14 +234,14 @@ for(i in seq_along(inc_reads)) {
 }
 read_coverage <- do.call(what = rbind, args = read_coverage)
 
-read_coverage %>% 
+p1 <- read_coverage %>% 
   ggplot(aes(x = number_reads / 1000000, y = coverage)) + 
   geom_point(size = 2, shape = 21, color = "black", fill = "salmon") + 
   labs(x = "Number of Reads (in millions)", y = "Coverage") + 
   theme_bw() +
   theme(axis.text = element_text(size = 12),
         axis.title = element_text(size = 16))
-
+ggsave(plot = p1, filename = paste0("figures/", Sys.Date(), "_read-v-coverage.png"), device = "png", width = 11, height = 8)
 
 
 # coverage as we deplete
@@ -211,7 +258,7 @@ for(i in seq_along(dep_range)) {
 }
 deplete_coverage <- do.call(what = rbind, args = deplete_coverage)
 
-deplete_coverage %>% 
+p1 <- deplete_coverage %>% 
   ggplot(aes(x = top_depleted, y = coverage)) + 
   geom_point(size = 2, shape = 21, color = "black", fill = "salmon") + 
   labs(x = "Number of depleted proteins", y = "Coverage") + 
@@ -235,14 +282,17 @@ for(i in seq_along(dep_range)) {
 }
 incdeplete_coverage <- do.call(what = rbind, args = incdeplete_coverage)
 
-incdeplete_coverage %>% 
+p2 <- incdeplete_coverage %>% 
   ggplot(aes(x = top_depleted, y = coverage)) + 
   geom_point(size = 2, shape = 21, color = "black", fill = "salmon") + 
-  labs(x = "Number of depleted proteins", y = "Coverage") + 
+  labs(x = "Number of depleted proteins", y = "Coverage", title = "Imperfect depletion (90%)") + 
   geom_vline(xintercept = 12, color = "black", lty = 3, lwd = 1) +
   theme_bw() +
   theme(axis.text = element_text(size = 12),
         axis.title = element_text(size = 16))
+
+p3 <- p1 + p2
+ggsave(plot = p3, filename = paste0("figures/", Sys.Date(), "_protein-depletion.png"), device = "png", width = 11, height = 8)
 
 
 # Simulate what you have not seen
