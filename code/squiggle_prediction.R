@@ -22,6 +22,11 @@ predicted_squiggle <- function(protein_seq, k = 5, w_charge = 1, w_volume = 1) {
     H = 118, I = 124, L = 124, K = 135, M = 124, F = 135, P = 90,  S = 73,
     T = 93,  W = 163, Y = 141, V = 105
   )
+  
+  # Calculate maximum possible values for normalization
+  max_charge <- max(abs(aa_charge)) * k  # Maximum charge for a k-mer
+  max_volume <- max(aa_sidechain_volume) * k  # Maximum volume for a k-mer
+  
   n <- nchar(protein_seq)
   traces <- vector("list", max(0, n - k + 1))
   for (i in seq_len(n - k + 1)) {
@@ -38,7 +43,7 @@ predicted_squiggle <- function(protein_seq, k = 5, w_charge = 1, w_volume = 1) {
   }
   window_summary <- dplyr::bind_rows(traces) %>%
     dplyr::mutate(
-      squiggle = -1 * (w_charge * total_charge + w_volume * total_volume) # negative: current drop
+      squiggle = -1 * (w_charge * total_charge / max_charge + w_volume * total_volume / max_volume) # negative: current drop
     )
   return(window_summary)
 }
@@ -210,7 +215,7 @@ predicted_squiggle_wiggle <- function(protein_seq, k = 5, w_charge = 1, w_volume
   }
   window_summary <- dplyr::bind_rows(traces) %>%
     dplyr::mutate(
-      squiggle = -1 * (w_charge * total_charge + w_volume * total_volume) + rnorm(n(), mean = 0, sd = noise_sd)
+      squiggle = -1 * (w_charge * total_charge / max_charge + w_volume * total_volume / max_volume) + rnorm(n(), mean = 0, sd = noise_sd)
     )
   return(window_summary)
 }

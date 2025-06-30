@@ -193,6 +193,56 @@ identify_missed_proteins_df <- function(df, N_reads, threshold = 0.1) {
   return(result)
 }
 
+#' Generate a predicted squiggle for a protein sequence (hard-coded AA properties, current drop model)
+#'
+#' This function simulates a nanopore-like squiggle for a protein by sliding a window of size k along the sequence and computing a composite signal from the total charge and total side chain volume in each window.
+#' The composite signal is a weighted sum: squiggle = w_charge * total_charge + w_volume * total_volume.
+#' The open pore current is normalized to 0; the squiggle represents the drop in current (negative values) as the protein blocks the pore.
+#'
+#' @param protein_seq Character string, amino acid sequence.
+#' @param k Integer, window size.
+#' @param w_charge Numeric, weight for charge in the composite signal.
+#' @param w_volume Numeric, weight for side chain volume in the composite signal.
+#' @return Tibble with columns: window_start, center_pos, total_charge, total_volume, squiggle.
+predicted_squiggle <- function(protein_seq, k = 5, w_charge = 1, w_volume = 1) {
+  # Hard-coded side chain charges at pH 7.4
+  aa_charge <- c(
+    A = 0, R = 1, N = 0, D = -1, C = 0, Q = 0, E = -1, G = 0,
+    H = 0.1, I = 0, L = 0, K = 1, M = 0, F = 0, P = 0, S = 0,
+    T = 0, W = 0, Y = 0, V = 0
+  )
+  # Hard-coded side chain volumes (Å³)
+  aa_sidechain_volume <- c(
+    A =  67,  R = 148, N = 96,  D = 91,  C = 86,  Q = 114, E = 109, G = 48,
+    H = 118, I = 124, L = 124, K = 135, M = 124, F = 135, P = 90,  S = 73,
+    T = 93,  W = 163, Y = 141, V = 105
+  )
+  
+  # Calculate maximum possible values for normalization
+  max_charge <- max(abs(aa_charge)) * k  # Maximum charge for a k-mer
+  max_volume <- max(aa_sidechain_volume) * k  # Maximum volume for a k-mer
+  
+  n <- nchar(protein_seq)
+  traces <- vector("list", max(0, n - k + 1))
+  for (i in seq_len(n - k + 1)) {
+    kmer <- substr(protein_seq, i, i + k - 1)
+    aa_seq <- strsplit(kmer, "")[[1]]
+    charge_vec <- aa_charge[aa_seq]
+    volume_vec <- aa_sidechain_volume[aa_seq]
+    traces[[i]] <- tibble::tibble(
+      window_start = i,
+      center_pos = i + floor((k - 1) / 2),
+      total_charge = sum(charge_vec, na.rm = TRUE),
+      total_volume = sum(volume_vec, na.rm = TRUE)
+    )
+  }
+  window_summary <- dplyr::bind_rows(traces) %>%
+    dplyr::mutate(
+      squiggle = -1 * (w_charge * total_charge / max_charge + w_volume * total_volume / max_volume) # negative: current drop
+    )
+  return(window_summary)
+}
+
 # Main analysis
 protein_file <- "~/projects/fl110_proteome_analyses/data/blood_ms_concentration.xlsx"
 df <- read_protein_conc(protein_file)
