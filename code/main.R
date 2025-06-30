@@ -8,11 +8,12 @@
 #' @date YYYY-MM-DD
 
 # 1. Setup
-source("setup.R")
+source("code/setup.R")
 
 # 2. Data Import and Preprocessing
-source("data_import.R")
-df_proteome <- import_and_clean_proteome(fasta_file = "data/human_proteome.fasta")
+source("code/data_import.R")
+# df_proteome <- import_and_clean_proteome(fasta_file = "data/human_proteome.fasta")
+load("data/proteome_data.RData")
 
 # 3. Annotation
 source("code/annotation.R")
@@ -27,7 +28,7 @@ source("code/kmer_analysis.R")
 kmer_results <- run_kmer_analysis(df_proteome)
 
 # 6. Similarity Analysis
-source("similarity.R")
+source("code/similarity.R")
 similarity_results <- run_similarity_analysis(df_proteome)
 
 # 7. Visualization
@@ -54,7 +55,4 @@ df_proteome %>%
 # 8. Output
 source("output.R")
 save_all_outputs(df_proteome, kmer_results, similarity_results)
-
-
-
 

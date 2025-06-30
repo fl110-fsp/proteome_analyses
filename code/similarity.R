@@ -186,20 +186,20 @@ run_mmseqs2_all_vs_all <- function(fasta_file, out_dir = "mmseqs2_out", threads 
 #' @param score_col Column name for similarity (e.g., 'pident' for percent identity).
 #' @return Matrix of similarity (or distance) values.
 #' @export
-# parse_mmseqs2_matrix <- function(tsv_file, ids, score_col = "pident") {
-#   require(data.table)
-#   dt <- data.table::fread(tsv_file, header = FALSE)
-#   colnames(dt) <- c("query", "target", "pident", "alnlen", "mismatch", "gapopen", "qstart", "qend", "tstart", "tend", "evalue", "bits")
-#   mat <- matrix(NA, length(ids), length(ids), dimnames = list(ids, ids))
-#   for (i in seq_len(nrow(dt))) {
-#     q <- dt$query[i]
-#     t <- dt$target[i]
-#     val <- dt[[score_col]][i]
-#     mat[q, t] <- val
-#   }
-#   diag(mat) <- 100 # self-identity
-#   return(mat)
-# }
+parse_mmseqs2_matrix <- function(tsv_file, ids, score_col = "pident") {
+  require(data.table)
+  dt <- data.table::fread(tsv_file, header = FALSE)
+  colnames(dt) <- c("query", "target", "pident", "alnlen", "mismatch", "gapopen", "qstart", "qend", "tstart", "tend", "evalue", "bits")
+  mat <- matrix(NA, length(ids), length(ids), dimnames = list(ids, ids))
+  for (i in seq_len(nrow(dt))) {
+    q <- dt$query[i]
+    t <- dt$target[i]
+    val <- dt[[score_col]][i]
+    mat[q, t] <- val
+  }
+  diag(mat) <- 100 # self-identity
+  return(mat)
+}
 
 #' High-level wrapper: MMseqs2 all-vs-all similarity workflow
 #'
@@ -284,13 +284,177 @@ mmseqs2_results_to_matrix <- function(mmseqs_df, ids, score_col = "pident") {
 #' - The similarity matrix is percent identity (0-100). You can convert to distance as 1 - (sim/100).
 #' - For more options, see MMseqs2 documentation: https://mmseqs.com/ 
 
-# Example usage:
-filtered_results <- parse_mmseqs2_results(tsv_path = "data/mmseq_res/tab-results.tsv")
-ids <- unique(c(filtered_results$query, filtered_results$target))
-sim_mat <- mmseqs2_results_to_matrix(filtered_results, ids)
 
-sim_mat[which(is.na(sim_mat))] <- 0
-sim_sparse <- Matrix::Matrix(sim_mat, sparse = TRUE)
+
+#' Select Proteins Covering a Similarity Landscape Relative to a Reference Protein
+#'
+#' Given a symmetric protein similarity matrix (e.g., percent identity from MMseqs2) and a reference protein,
+#' this function randomly selects up to \code{n_each} proteins from three similarity bins:
+#'   - Highly similar (>80% similarity)
+#'   - Moderately similar (40–60% similarity)
+#'   - Dissimilar (<20% similarity)
+#' The function is useful for downstream analyses such as comparing squiggle signals between proteins with varying degrees of sequence similarity to a reference.
+#'
+#' @param sim_mat A symmetric numeric matrix of pairwise protein similarities (e.g., percent identity, 0–100), with row and column names as protein IDs.
+#' @param protein_X Character. The protein ID (must match a row/column name in \code{sim_mat}) to use as the reference.
+#' @param n_each Integer. The number of proteins to randomly sample from each similarity group (default: 5).
+#'
+#' @return A named list with three elements:
+#'   \describe{
+#'     \item{highly_similar}{Character vector of up to \code{n_each} protein IDs with >80% similarity to \code{protein_X}.}
+#'     \item{moderately_similar}{Character vector of up to \code{n_each} protein IDs with 40–60% similarity to \code{protein_X}.}
+#'     \item{dissimilar}{Character vector of up to \code{n_each} protein IDs with <20% similarity to \code{protein_X}.}
+#'   }
+#' If there are fewer than \code{n_each} proteins in a group, all available proteins in that group are returned.
+#'
+#' @details
+#' The function removes the reference protein itself from consideration. Sampling is random and reproducible (set.seed(42)).
+#' This is useful for selecting a diverse set of proteins for comparative analyses, such as squiggle signal comparison.
+#'
+#' @examples
+#' # sim_mat: a symmetric similarity matrix with protein IDs as row/col names
+#' # protein_X: a protein ID present in sim_mat
+#' selected <- get_similarity_landscape_proteins(sim_mat, protein_X = \"P12345\", n_each = 5)
+#' selected$highly_similar      # Up to 5 proteins >80% similar to P12345
+#' selected$moderately_similar  # Up to 5 proteins 40–60% similar to P12345
+#' selected$dissimilar          # Up to 5 proteins <20% similar to P12345
+#'
+#' @export
+get_similarity_landscape_proteins <- function(sim_mat, protein_X, n_each = 5) {
+  
+  if (!(protein_X %in% rownames(sim_mat))) stop("Protein X not found in matrix.")
+  vals <- sim_mat[protein_X, ]
+  
+  # Remove self-comparison
+  vals <- vals[names(vals) != protein_X]
+  
+  # Group indices
+  highly_similar <- names(vals)[vals >= 75]
+  moderately_similar <- names(vals)[vals >= 40 & vals <= 60]
+  dissimilar <- names(vals)[vals < 20]
+  
+  # Randomly sample up to n_each from each group
+  # set.seed(42) # for reproducibility
+  sample_group <- function(group) {
+    if (length(group) >= n_each) {
+      sample(group, n_each)
+    } else {
+      group
+    }
+  }
+  
+  list(
+    protein_interest = protein_X,
+    highly_similar = sample_group(highly_similar),
+    moderately_similar = sample_group(moderately_similar),
+    dissimilar = sample_group(dissimilar)
+  )
+}
+
+
+
+#' Plot squiggle comparisons for a similarity landscape
+#'
+#' Given the output of get_similarity_landscape_proteins, a named vector of protein sequences,
+#' and a squiggle prediction function, this function generates and plots the squiggles for the
+#' protein of interest and the selected proteins in each similarity group, with 3 facets.
+#'
+#' @param landscape Output list from get_similarity_landscape_proteins (must include protein_interest, highly_similar, moderately_similar, dissimilar)
+#' @param sequences Named character vector or list of protein sequences (names are protein IDs)
+#' @param squiggle_fun Function to generate squiggle (default: predicted_squiggle_wiggle)
+#' @param k Integer, k-mer window size (default: 7)
+#' @param w_charge Numeric, weight for charge (default: 1)
+#' @param w_volume Numeric, weight for volume (default: 0.01)
+#' @param noise_sd Numeric, standard deviation of noise (default: 0.5)
+#' @return A ggplot object with 3 facets (highly_similar, moderately_similar, dissimilar)
+#' @export
+plot_similarity_landscape_squiggles <- function(landscape, sequences, squiggle_fun = predicted_squiggle_wiggle, ..., group_levels = c("highly_similar", "moderately_similar", "dissimilar")) {
+  require(dplyr)
+  require(tidyr)
+  require(ggplot2)
+  # Helper to get squiggle as a tibble with protein/group info
+  get_squiggle_df <- function(protein_id, group, ...) {
+    sq <- squiggle_fun(sequences[[protein_id]], ...)
+    sq$protein <- protein_id
+    sq$similarity_group <- group
+    sq
+  }
+  # Get squiggle for protein of interest
+  sq_interest <- get_squiggle_df(landscape$protein_interest, "protein_interest", ...)
+  # For each group, get squiggles for all proteins
+  group_dfs <- lapply(
+    group_levels,
+    function(group) {
+      ids <- landscape[[group]]
+      if (length(ids) == 0) return(NULL)
+      do.call(rbind, lapply(ids, get_squiggle_df, group = group, ...))
+    }
+  )
+  names(group_dfs) <- group_levels
+  all_group_squiggles <- dplyr::bind_rows(group_dfs, .id = NULL)
+  # For plotting, replicate the protein of interest for each group so it appears in every facet
+  sq_interest_facets <- do.call(rbind, lapply(group_levels, function(grp) { x <- sq_interest; x$similarity_group <- grp; x }))
+  # Add a column for coloring: 'protein_interest' or group
+  all_group_squiggles$plot_group <- all_group_squiggles$similarity_group
+  sq_interest_facets$plot_group <- "protein_interest"
+  plot_df <- dplyr::bind_rows(all_group_squiggles, sq_interest_facets)
+  plot_df$similarity_group <- factor(plot_df$similarity_group, levels = group_levels)
+  plot_df$plot_group <- factor(plot_df$plot_group, levels = c("protein_interest", group_levels))
+  # Set alpha: 1 for protein_interest, 0.5 for others
+  plot_df$alpha <- ifelse(plot_df$plot_group == "protein_interest", 1, 0.5)
+  # Set colors: red for protein_interest, lightblue for highly_similar, lightgreen for moderately_similar, gray for dissimilar
+  group_colors <- c(
+    protein_interest = "red",
+    highly_similar = "lightblue",
+    moderately_similar = "lightgreen",
+    dissimilar = "gray"
+  )
+  ggplot(plot_df, aes(x = center_pos, y = squiggle, group = protein, color = plot_group, alpha = alpha)) +
+    geom_line(size = 1) +
+    facet_wrap(~ similarity_group, scales = "free_x") +
+    scale_color_manual(values = group_colors, guide = "none") +
+    scale_alpha_identity() +
+    labs(
+      title = paste("Squiggle Comparison for", landscape$protein_interest),
+      x = "Sequence Position",
+      y = "Squiggle Signal"
+    ) +
+    theme_minimal()
+}
+
+
+
+
+
+
+
+# MMSeq2 analyses
+filtered_results <- parse_mmseqs2_results(tsv_path = "data/mmseq2_sim_results.tsv")
+ids <- unique(c(filtered_results$query, filtered_results$target))
+mmseq_sim <- mmseqs2_results_to_matrix(filtered_results, ids)
+mmseq_sim[which(is.na(mmseq_sim))] <- 0
+
+# sim_mat is your symmetric similarity matrix
+mmseq_sim[lower.tri(mmseq_sim, diag = TRUE)] <- 0  # Keep only upper triangle, set rest to 0
+
+# it's a very sparse matrix
+sim_sparse <- Matrix::Matrix(mmseq_sim, sparse = TRUE)
+
+# To get a vector of all unique pairwise similarities (excluding self-comparisons):
+unique_pairs <- sim_mat[upper.tri(sim_mat)]
+
+
+# get similarity landscape proteins
+abc <- get_similarity_landscape_proteins(sim_mat = sim_sparse, protein_X = rownames(sim_sparse)[sample(dim(sim_sparse)[1], 1)])
+
+# plot squiggles for these proteins
+pidx <- which(df_proteome$official_symbol %in% unique(c(abc$protein_interest, abc$highly_similar, abc$moderately_similar, abc$dissimilar)))
+tmp_df <- df_proteome[pidx, ]
+seqs <- setNames(tmp_df$sequence, tmp_df$official_symbol)
+
+plot_similarity_landscape_squiggles(landscape = abc, sequences = seqs, squiggle_fun = predicted_squiggle)
+
+
 
 # If you want a distance matrix for UMAP:
 dist_mat <- 1 - (sim_mat / 100)
@@ -337,3 +501,82 @@ plot_protein_similarity <- function(sim_mat, protein_id, similarity = TRUE, thre
   return(p)
 }
 
+
+
+
+##### SIMILARITY OF SQUIGGLES ANALYSES #####
+# 
+# 
+set.seed(123) # for reproducibility
+aa <- c("A","R","N","D","C","Q","E","G","H","I","L","K","M","F","P","S","T","W","Y","V")
+random_seq <- paste0(sample(aa, 40, replace = TRUE), collapse = "")
+cat("Random sequence:\n", random_seq, "\n")
+
+
+mutate_sequence <- function(seq, target_identity) {
+  n <- nchar(seq)
+  n_identical <- round(n * target_identity)
+  n_mutate <- n - n_identical
+  seq_vec <- strsplit(seq, "")[[1]]
+  mutate_pos <- sample(seq_len(n), n_mutate)
+  for (pos in mutate_pos) {
+    orig_aa <- seq_vec[pos]
+    new_aa <- sample(setdiff(aa, orig_aa), 1)
+    seq_vec[pos] <- new_aa
+  }
+  paste0(seq_vec, collapse = "")
+}
+
+# Highly similar (>80%)
+highly_similar_seqs <- replicate(5, mutate_sequence(random_seq, target_identity = runif(1, 0.81, 0.99)))
+
+# Moderately similar (40–60%)
+moderately_similar_seqs <- replicate(5, mutate_sequence(random_seq, target_identity = runif(1, 0.40, 0.60)))
+
+# Dissimilar (<20%)
+dissimilar_seqs <- replicate(5, mutate_sequence(random_seq, target_identity = runif(1, 0.01, 0.19)))
+
+
+# Reference sequence
+sequences <- list(reference = random_seq)
+
+# Add highly similar sequences
+for (i in seq_along(highly_similar_seqs)) {
+  sequences[[paste0("high", i)]] <- highly_similar_seqs[i]
+}
+
+# Add moderately similar sequences
+for (i in seq_along(moderately_similar_seqs)) {
+  sequences[[paste0("mod", i)]] <- moderately_similar_seqs[i]
+}
+
+# Add dissimilar sequences
+for (i in seq_along(dissimilar_seqs)) {
+  sequences[[paste0("dis", i)]] <- dissimilar_seqs[i]
+}
+
+# Convert to named character vector (if needed)
+sequences <- unlist(sequences)
+
+
+landscape <- list(
+  protein_interest = "reference",
+  highly_similar = paste0("high", 1:5),
+  moderately_similar = paste0("mod", 1:5),
+  dissimilar = paste0("dis", 1:5)
+)
+
+
+plot_similarity_landscape_squiggles(landscape, sequences, squiggle_fun = predicted_squiggle, k = 5)
+
+uniprot_api_test <- function(ensg_id = "ENSG00000157764") {
+  base_url <- "https://rest.uniprot.org/uniprotkb/search"
+  query <- paste0("xref_ensemblgene:", ensg_id)
+  fields <- "accession,gene_names,mass,xref_ensemblgene"
+  url <- paste0(base_url, "?query=", URLencode(query), "&fields=", fields, "&format=json&size=1")
+  cat("Testing UniProt API with URL:\n", url, "\n")
+  resp <- httr::GET(url)
+  cat("Status code:", httr::status_code(resp), "\n")
+  cat("Content:\n")
+  print(httr::content(resp, as = "text"))
+}
