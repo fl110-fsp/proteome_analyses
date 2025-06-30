@@ -143,6 +143,9 @@ sensitivity_analysis_unseen <- function(observed_df, all_genes, N_reads = 4e7, n
   do.call(rbind, results)
 }
 
+
+
+
 # Main analysis
 protein_file <- "~/projects/fl110_proteome_analyses/data/blood_ms_concentration.xlsx"
 df <- read_protein_conc(protein_file)
@@ -150,22 +153,27 @@ df <- read_protein_conc(protein_file)
 # molecular weight estimation
 df_mw <- df %>% 
   dplyr::left_join(., df_proteome, by = c("Gene" = "official_symbol")) %>% 
-  dplyr::select(-external_gene_name, -pfam, -Clan_ID, -Clan_Name, -Pfam_Name, -Description, -protein_class, -MW, -uniprot_id) %>% 
+  dplyr::select(-external_gene_name, -pfam, -Clan_ID, -Clan_Name, -Pfam_Name, -Description, -protein_class, -uniprot_id) %>% 
   dplyr::distinct() %>% 
   dplyr::mutate(est_mw = length * 110)
 
 # Calculate molecules per sample using actual MWs
 # (use MW from BioMart if available, otherwise fallback to avg_MW)
-df_mw <- calc_molecules_per_sample(df = df_mw, loading_volume_L = 0.0001)
+df_mw <- calc_molecules_per_sample(df = df_mw, loading_volume_L = 0.0001) %>% 
+  dplyr::mutate(probability_per_sample = molecules_per_sample / sum(molecules_per_sample))
+
+
 
 # All proteins
 cat("\n--- All proteins ---\n")
-cat("Total proteins:", nrow(df), "\n")
-cat("Total molecules in loaded volume:", sum(df$molecules_per_sample), "\n")
-reads_needed <- coupon_collector_reads(df$molecules_per_sample)
+cat("Total proteins:", nrow(df_mw), "\n")
+cat("Total molecules in loaded volume:", sum(df_mw$molecules_per_sample), "\n")
+reads_needed <- coupon_collector_reads(df_mw$molecules_per_sample)
 cat("Expected reads to see every protein at least once:", signif(reads_needed, 3), "\n")
-reads_40M <- expected_coverage(df$molecules_per_sample, 4e7)
+reads_40M <- expected_coverage(df_mw$molecules_per_sample, 4e7)
 cat("Expected coverage with 40M reads:", sprintf("%.2f%%", 100 * reads_40M), "\n")
+
+
 
 # coverage as reads decrease
 inc_reads <- seq(5000000, 1000000000, by = 5000000)
