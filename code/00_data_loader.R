@@ -680,8 +680,141 @@ generate_data_summary <- function(data_list) {
   return(summary_stats)
 }
 
+# ==============================================================================
+# HUMAN PROTEIN ATLAS DATA LOADING
+# ==============================================================================
 
-##### THIS IS NOT NEEDED ##### 
+#' Load and Process Human Protein Atlas Subcellular Location Data
+#'
+#' Downloads and processes Human Protein Atlas (HPA) subcellular location
+#' prediction data from AWS S3 storage. This function retrieves protein
+#' localization annotations with reliability scores and identifies potentially
+#' secreted proteins based on extracellular location predictions. The data
+#' is transformed from wide to long format for downstream analysis.
+#'
+#' @return tibble. Processed HPA location data with columns:
+#'   \describe{
+#'     \item{gene}{Gene symbol/name from HPA}
+#'     \item{location}{Subcellular location (e.g., "Nucleus", "Cytoplasm")}
+#'     \item{reliability_ih}{Reliability level: "Enhanced", "Supported", "Approved", "Uncertain"}
+#'     \item{predicted_secreted}{Binary indicator (1/0) for predicted secreted proteins}
+#'   }
+#'
+#' @section Data Processing Pipeline:
+#' \enumerate{
+#'   \item \strong{Download}: Retrieve HPA data from AWS S3 bucket
+#'   \item \strong{Reshape}: Transform from wide to long format for locations
+#'   \item \strong{Reliability}: Process reliability scores for each location
+#'   \item \strong{Secretion}: Identify potentially secreted proteins
+#'   \item \strong{Clean}: Remove duplicates and standardize format
+#' }
+#'
+#' @section Data Source:
+#' Human Protein Atlas subcellular location data (2024 version) containing:
+#' \itemize{
+#'   \item Main and additional subcellular locations
+#'   \item Reliability scores based on immunofluorescence data
+#'   \item Extracellular location annotations
+#'   \item Gene names and identifiers
+#' }
+#'
+#' @section Reliability Levels:
+#' \itemize{
+#'   \item \strong{Enhanced}: Antibodies with additional validation
+#'   \item \strong{Supported}: Antibodies with moderate validation
+#'   \item \strong{Approved}: Antibodies with basic validation
+#'   \item \strong{Uncertain}: Antibodies with limited validation
+#' }
+#'
+#' @section Network Requirements:
+#' This function requires:
+#' \itemize{
+#'   \item Active internet connection
+#'   \item AWS S3 access permissions
+#'   \item Configured AWS credentials or IAM role
+#' }
+#'
+#' @examples
+#' \dontrun{
+#' # Load HPA location data
+#' hpa_data <- load_hpa()
+#' 
+#' # View unique locations
+#' unique(hpa_data$location)
+#' 
+#' # Find nuclear proteins with high reliability
+#' nuclear_proteins <- hpa_data %>%
+#'   filter(location == "Nucleus" & reliability_ih == "Enhanced")
+#' 
+#' # Identify secreted proteins
+#' secreted_proteins <- hpa_data %>%
+#'   filter(predicted_secreted == 1)
+#' }
+#'
+#' @seealso 
+#' \code{\link{load_all_data}} for comprehensive data loading
+#' 
+#' \code{\link{load_proteome_only}} for proteome-specific data
+#'
+#' @note 
+#' This function downloads data from AWS S3 and requires appropriate network
+#' access and credentials. The download may take several minutes depending
+#' on connection speed.
+#'
+#' @keywords hpa subcellular-location protein-localization aws-s3
+#' @export
+load_hpa <- function() {
+  
+  # localization
+  message("Downloading HPA location prediction data...")
+  s3_object <- "data/hpa_data_2024/subcellular_location_data.tsv"
+  bucket <- "ateam-computation"
+  temp_file <- tempfile(fileext = ".tsv")
+  s3$download_file(Bucket = bucket,
+                   Key = s3_object,
+                   Filename = temp_file)
+  
+  hpa_location <- readr::read_delim(temp_file, delim = "\t") %>% 
+    dplyr::rename(gene = `Gene name`,
+                  ensembl = Gene)
+  
+  unlink(temp_file)
+  
+  hpa_location_long <- hpa_location %>%
+    tidyr::pivot_longer(
+      cols = c(`Main location`, `Additional location`),
+      names_to = "location_type",
+      values_to = "location"
+    ) %>%
+    dplyr::filter(!is.na(location)) %>%
+    tidyr::separate_rows(location, sep = ";") %>%
+    dplyr::mutate(location = stringr::str_trim(location)) %>%
+    tidyr::pivot_longer(
+      cols = c(Enhanced, Supported, Approved, Uncertain),
+      names_to = "reliability_ih",
+      values_to = "reliability_locations"
+    ) %>%
+    dplyr::filter(!is.na(reliability_locations)) %>%
+    tidyr::separate_rows(reliability_locations, sep = ";") %>%
+    dplyr::mutate(reliability_locations = stringr::str_trim(reliability_locations)) %>%
+    dplyr::filter(location == reliability_locations) %>%
+    dplyr::select(gene, location, reliability_ih, `Extracellular location`) %>%
+    dplyr::mutate(predicted_secreted = dplyr::if_else(
+      !is.na(`Extracellular location`) & stringr::str_detect(`Extracellular location`, "secreted"),
+      1L, 0L
+    )) %>%
+    dplyr::distinct() %>%
+    # dplyr::rename(gene = Gene) %>%
+    dplyr::select(gene, location, reliability_ih, predicted_secreted)
+  
+  
+  return(hpa_location_long)
+  
+}
+
+# ==============================================================================
+# DATA VALIDATION FUNCTIONS
+# ==============================================================================
 
 #' Validate All Loaded Data
 #'
