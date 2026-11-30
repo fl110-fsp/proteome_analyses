@@ -97,3 +97,16 @@ Added `figures/hybrid_device_coupon_100k_grid/coverage_vs_pores_outer_model_band
 ## Update: CCLE per-line at midpoint (2026-11-30)
 
 User asked whether ~10k pores ≈ 90% CCLE coverage, and for a per-line breakdown. Under midpoint specs, 10k pores → ~4.54e5 events; median coverage across 378 lines ≈ 0.954 (IQR ~0.946–0.961); min ≈ 0.929; all lines ≥ 0.90. Tables: `ccle_per_line_coverage_midpoint.csv`, `ccle_lineage_coverage_midpoint.csv`. Figures: per-line hist at 10k, by-lineage box at 10k, per-line curves vs pores.
+
+## Approved slide deck outline (2026-11-30)
+
+- Audience: personal archive (myself).
+- Purpose: logging of hybrid-device coupon results.
+- Length: 8 main slides + 3 appendix (keep appendix).
+- Logs used: this file. Prior deck log only for template/builder pattern.
+- Builder: `code/slides/build_hybrid_device_deck.py`.
+- Output: `docs/2026-11-30_hybrid_device_coupon_bounds_v3.pptx`; figures under `docs/deck_hybrid_device_figures_v3/`.
+- Main: title; exec callout; coverage vs pores with bands; pores↔reads mapping; CCLE at 10k; abundance-rank detection; ID-aware nanosim; next decision.
+- Appendix: protein ranks; CCLE lineage coverage/ranks; E[T] gap vs device.
+- Built 11 slides; `verify_deck` OK; tests `tests/test_build_hybrid_device_deck.py` passed. No LibreOffice on machine for visual PNG render of slides; programmatic placeholder/notes checks only.
+- Incomplete earlier copies (`..._bounds.pptx`, `..._v2.pptx`, `deck_hybrid_device_figures/`) left in place unused.
