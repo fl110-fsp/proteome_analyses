@@ -1,0 +1,6 @@
+{
+  "id_aware_joined": true,
+  "id_source": "/home/ec2-user/proteome_analyses/results/coupon_squiggle_sim_v104",
+  "coverage_with_id": "/home/ec2-user/proteome_analyses/results/hybrid_device_coupon/coverage_at_device_capacity_with_id.csv",
+  "figure": "/home/ec2-user/proteome_analyses/figures/hybrid_device_coupon/stat_vs_id_coverage_midpoint.png"
+}

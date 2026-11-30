@@ -1,0 +1,11 @@
+numpy>=1.22
+scipy>=1.8
+pyarrow>=10
+pandas>=2.0
+openpyxl>=3.1
+seaborn>=0.13
+matplotlib>=3.7
+numba>=0.56
+
+# Install sibling nanosim separately:
+#   pip install -e /home/ec2-user/nanosim[fast]

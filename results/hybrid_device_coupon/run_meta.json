@@ -1,0 +1,39 @@
+{
+  "model": "N_success = I_ok * n_pores * (1-d) * (1-c) * E",
+  "pore_counts": [
+    100,
+    1000,
+    10000,
+    1000000
+  ],
+  "scenarios": {
+    "optimistic": {
+      "clog_rate": 0.01,
+      "events_per_pore": 100.0,
+      "fail_exp_rate": 0.01,
+      "dead_pore_frac": 0.05,
+      "expected_events_at_1e6_pores": 93109500.0
+    },
+    "midpoint": {
+      "clog_rate": 0.055,
+      "events_per_pore": 60.0,
+      "fail_exp_rate": 0.030000000000000002,
+      "dead_pore_frac": 0.175,
+      "expected_events_at_1e6_pores": 45374175.0
+    },
+    "pessimistic": {
+      "clog_rate": 0.1,
+      "events_per_pore": 20.0,
+      "fail_exp_rate": 0.05,
+      "dead_pore_frac": 0.3,
+      "expected_events_at_1e6_pores": 11970000.0
+    }
+  },
+  "coverage_targets": [
+    0.5,
+    0.9,
+    0.99
+  ],
+  "id_aware_joined": false,
+  "summary_source": "/home/ec2-user/proteome_analyses/results/coupon_collector_compare/coupon_summary_three_datasets.csv"
+}

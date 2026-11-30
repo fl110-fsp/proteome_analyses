@@ -1,0 +1,10 @@
+dataset,coverage_target,n_reads_needed,pores_needed_midpoint,within_1M_pores,reachable_by_1e12_reads,representative_ccle_sample
+beck,0.5,161979,3569.850030331131,True,True,
+beck,0.9,2378476,52419.15693232991,True,True,
+beck,0.99,6592756,145297.53984507712,True,True,
+blood,0.5,7063849,155679.9434920856,True,True,
+blood,0.9,486194597,10715227.263085227,False,True,
+blood,0.99,3196093177,70438595.8973359,False,True,
+ccle_median_line,0.5,15415,339.73069482806034,True,True,KATOIII_STOMACH_TenPx15
+ccle_median_line,0.9,235584,5192.028284811791,True,True,KATOIII_STOMACH_TenPx15
+ccle_median_line,0.99,2368749,52204.7838886327,True,True,KATOIII_STOMACH_TenPx15

@@ -1,0 +1,7 @@
+{
+  "n_proteins": 7273,
+  "expected_reads": 5588062535.582395,
+  "abundance_ratio": 40000.0,
+  "rarest_protein_expected_reads": 1897765.604296914,
+  "method": "harmonic"
+}

@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+mmseqs2_tmp/
+
+# Event / table dumps
+*.parquet
+*.parquet.tmp
+
+# Local data (downloaded or large inputs)
+data/*
+!data/.gitkeep
+human_proteome.fasta
+*.fasta.gz
+*.csv.gz
+
+# Heavy simulation outputs
+results/**/events/
+results/**/panel.fasta

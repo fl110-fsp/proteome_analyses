@@ -1,0 +1,6 @@
+{
+  "overall_accuracy": 0.0026469899273834623,
+  "n_train": 42690,
+  "n_test": 42690,
+  "n_classes": 4269
+}

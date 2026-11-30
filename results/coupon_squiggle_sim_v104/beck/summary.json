@@ -1,0 +1,93 @@
+{
+  "panel": "beck",
+  "sim_version": "v10.4",
+  "n_mapped": 7273,
+  "coupon_expected_reads": 5588062535.582395,
+  "id_accuracy": 0.0026399010037123608,
+  "coverage": [
+    {
+      "n_reads": 1000,
+      "expected_proteins_seen": 368.1455707042511,
+      "coverage_fraction": 0.05061811779241731,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 1000,
+      "expected_proteins_seen": 0.2990662750123928,
+      "coverage_fraction": 4.112007081154858e-05,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    },
+    {
+      "n_reads": 10000,
+      "expected_proteins_seen": 1332.2231801559653,
+      "coverage_fraction": 0.18317381825326073,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 10000,
+      "expected_proteins_seen": 2.41105144988062,
+      "coverage_fraction": 0.0003315071428407287,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    },
+    {
+      "n_reads": 100000,
+      "expected_proteins_seen": 3184.2119011594646,
+      "coverage_fraction": 0.43781271843248515,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 100000,
+      "expected_proteins_seen": 12.975283553312511,
+      "coverage_fraction": 0.0017840345872834472,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    },
+    {
+      "n_reads": 1000000,
+      "expected_proteins_seen": 5589.842498284985,
+      "coverage_fraction": 0.7685745219696115,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 1000000,
+      "expected_proteins_seen": 43.59375522387067,
+      "coverage_fraction": 0.0059939165714107895,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    },
+    {
+      "n_reads": 10000000,
+      "expected_proteins_seen": 7261.5046918072385,
+      "coverage_fraction": 0.9984194543939555,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 10000000,
+      "expected_proteins_seen": 105.81805348731945,
+      "coverage_fraction": 0.014549436750628275,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    },
+    {
+      "n_reads": 1000000000,
+      "expected_proteins_seen": 7273.0,
+      "coverage_fraction": 1.0,
+      "n_proteins": 7273,
+      "layer": "statistical"
+    },
+    {
+      "n_reads": 1000000000,
+      "expected_proteins_seen": 157.0,
+      "coverage_fraction": 0.021586690499106283,
+      "n_proteins": 7273,
+      "layer": "id_aware"
+    }
+  ]
+}
